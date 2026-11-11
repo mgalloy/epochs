@@ -59,6 +59,8 @@ TIMEDELTA_UNITS = {
     "year": datetime.timedelta(days=365),
 }
 
+plt.rcParams["font.family"] = ["DejaVu Sans", "Noto Emoji"]
+
 
 class ParsingError(Exception):
     """Throw if there is any parsing error in the timeline specification."""
@@ -695,6 +697,7 @@ def render_intervals(timeline, fig, coords, verbose=False):
             y - 2 * coords.y_annotation_gap,
             _unescape(title if title is not None else name),
             fontsize=i.get("fontsize", coords.fontsizes["interval_title"]),
+            fontweight=i.get("title_fontweight", "normal"),
             verticalalignment="top",
             horizontalalignment=i.get("halign", "center"),
             color=title_color,
