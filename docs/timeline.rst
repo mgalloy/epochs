@@ -177,6 +177,8 @@ Fields (``type: numbering``):
 - ``fontsize``
 - ``alignment``
 - ``initial_value``
+- ``start_date``
+- ``end_date``
 
 
 Values
