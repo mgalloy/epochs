@@ -106,6 +106,8 @@ def _convert_duration(duration: str) -> datetime.timedelta:
 def _decode_date(date: str) -> datetime.datetime:
     if date == "now":
         return datetime.datetime.now()
+    if date is None:
+        return None
     return dateutil.parser.parse(date)
 
 
@@ -281,6 +283,9 @@ def order_timeline(timeline: dict, parser, verbose: bool = True) -> None:
 
 
 def get_minor_locator(minor_ticks: str | None):
+    """Get the correct minor tick mark locator given how spaced the tick marks
+    should be: "none", "hours", "days", "weeks", "months", or "years".
+    """
     locator = mdates.WeekdayLocator(byweekday=mdates.MONDAY, interval=1)
 
     if minor_ticks == "none":
@@ -459,6 +464,10 @@ def render_numbering(timeline, fig, coords, verbose: bool = False):
             va = "top"
             yloc = 0.0 - margin
             axis = coords.ax
+        elif position is not None:
+            va = "bottom"
+            yloc = position
+            axis = coords.top_ax
         else:
             va = "bottom"
             yloc = 1.0 + margin
@@ -487,13 +496,21 @@ def render_numbering(timeline, fig, coords, verbose: bool = False):
         else:
             xlocs = 0.5 * (tick_locations[1:] + tick_locations[0:-1])
 
+        start_date = _decode_date(n.get("start_date", None))
+        end_date = _decode_date(n.get("end_date", None))
         value = int(n.get("initial_value", 1))
         for t, x in zip(tick_locations, xlocs):
+            d = matplotlib.dates.num2date(t)
             if interval == "weeks" and "initial_value" not in n:
-                d = matplotlib.dates.num2date(t)
                 value = int(d.strftime("%W"))
-            plt.text(x, yloc, f"{value}", ha=ha, va=va, fontsize=fontsize, color=color)
-            value += 1
+            dt = d.replace(tzinfo=None)
+            if (start_date is None or dt >= start_date) and (
+                end_date is None or dt <= end_date
+            ):
+                plt.text(
+                    x, yloc, f"{value}", ha=ha, va=va, fontsize=fontsize, color=color
+                )
+                value += 1
 
 
 def render_values(timeline, fig, coords, verbose=False):
