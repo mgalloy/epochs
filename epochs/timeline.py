@@ -213,10 +213,8 @@ def order_timeline(timeline: dict, parser, verbose: bool = True) -> None:
 
     start_name = {"interval": "start", "band": "start", "line": "date", "event": "date"}
 
-    # first find the items that have a defined start
-    defined_items = []
+    # Only items without a start need to be resolved.
     undefined_items = []
-    n_items_to_order = 0
     for name in timeline:
         type_name = timeline[name].get("type").lower()
 
@@ -224,17 +222,15 @@ def order_timeline(timeline: dict, parser, verbose: bool = True) -> None:
         if type_name not in ["interval", "band", "line", "event"]:
             continue
 
-        n_items_to_order += 1
         if timeline[name].get(start_name[type_name]) is None:
             undefined_items.append(name)
-        else:
-            defined_items.append(name)
 
     if len(undefined_items) > 0 and verbose:
         print("items to order: " + ", ".join(f'"{i}"' for i in undefined_items))
 
-    # extremely naive algorithm to define start for all undefined items
-    while len(defined_items) < n_items_to_order:
+    # Retry only the items whose predecessors are still unresolved.
+    while undefined_items:
+        pending = []
         for name in undefined_items:
             i = timeline[name]
             type_name = i.get("type").lower()
@@ -247,6 +243,7 @@ def order_timeline(timeline: dict, parser, verbose: bool = True) -> None:
                 if start_after_end is None:
                     start_after_start = timeline[start_after].get("start")
                     if start_after_start is None:
+                        pending.append(name)
                         continue
                     start_after_duration = timeline[start_after].get("duration")
                     start_after_end = _decode_date(
@@ -259,7 +256,11 @@ def order_timeline(timeline: dict, parser, verbose: bool = True) -> None:
                 )
             else:
                 i["start"] = default_start
-            defined_items.append(name)
+
+        if len(pending) == len(undefined_items):
+            names = ", ".join(map(str, pending))
+            raise ParsingError(f"cannot resolve start_after for {names}")
+        undefined_items = pending
 
     # define "end" for items with duration
     for name in timeline:
@@ -935,7 +936,10 @@ def main():
     if not args.verbose:
         warnings.filterwarnings("ignore")
 
-    order_timeline(timeline, parser, verbose=args.verbose)
+    try:
+        order_timeline(timeline, parser, verbose=args.verbose)
+    except ParsingError as e:
+        parser.error(str(e))
 
     try:
         generate(timeline, output_filename, args, parser)
